@@ -17,11 +17,24 @@ import setuptools
 
 # ---------------------------------------------------------------------------
 # Version — single source of truth is pyproject.toml [project] version.
-# These constants are compiled into the C extension via define_macros.
+# It is read here (not duplicated) and compiled into the C extension via
+# define_macros, so k_ctds.__version__ always matches the package version.
+# A regex rather than tomllib: the build must run on Python 3.9 and 3.10.
 # ---------------------------------------------------------------------------
-CTDS_MAJOR_VERSION = 2
-CTDS_MINOR_VERSION = 2
-CTDS_PATCH_VERSION = 0
+def _read_project_version():
+    import re
+    pyproject = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pyproject.toml')
+    with open(pyproject, encoding='utf-8') as f:
+        text = f.read()
+    project = re.search(r'^\[project\]\n(.*?)(?=^\[)', text, re.M | re.S)
+    if not project:
+        raise RuntimeError('pyproject.toml has no [project] table')
+    match = re.search(r'^version\s*=\s*"(\d+)\.(\d+)\.(\d+)"', project.group(1), re.M)
+    if not match:
+        raise RuntimeError('pyproject.toml [project] version is missing or not MAJOR.MINOR.PATCH')
+    return tuple(int(part) for part in match.groups())
+
+CTDS_MAJOR_VERSION, CTDS_MINOR_VERSION, CTDS_PATCH_VERSION = _read_project_version()
 
 # ---------------------------------------------------------------------------
 # Build flags driven by environment variables
